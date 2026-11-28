@@ -1,0 +1,114 @@
+{
+  "schema_version": "2.1.0",
+  "last_synced": "2026-11-28",
+  "profile": {
+    "username": "asad-ali-sajjad",
+    "display_name": "Asad Ali Sajjad",
+    "bio": "Midnight commits, Python scripts & C++ architecture. Powered by cinema, dark mode & prompt engineering.",
+    "links": {
+      "github_url": "https://github.com/asad-ali-sajjad",
+      "portfolio_url": "https://asad-ali-sajjad.me",
+      "email": "imasad789@gmail.com"
+    },
+    "stats": {
+      "total_github_repositories": 21,
+      "extracted_repositories_count": 17,
+      "profile_stars": 3,
+      "contributions_last_year": 100
+    },
+    "roles": [
+      "Full-Stack Web Developer",
+      "AI & Machine Learning Builder",
+      "C++ & Database Engineer"
+    ]
+  },
+  "repositories": [
+    {
+      "name": "json-reader",
+      "status": "active",
+      "is_pinned": true,
+      "category": "Developer Tools / Data Visualization",
+      "overview": {
+        "tagline": "Read any JSON file cleanly — zero-dependency, 100% client-side interactive document viewer.",
+        "problem_solved": "Adapts arbitrary JSON schemas into KPI stat cards, responsive tables, and filterable cards without server uploads."
+      },
+      "tech_stack": {
+        "primary_language": "JavaScript",
+        "languages": [
+          "HTML5",
+          "CSS3",
+          "Vanilla JavaScript"
+        ],
+        "langColor": "#3b5bdb"
+      },
+      "key_features": [
+        "Automatic KPI stat cards, uniform tables, and filterable object cards",
+        "Offline FileReader drag-and-drop plus ?file= URL parameter loading",
+        "Live full-text search (/) and WCAG-friendly Light/Dark mode"
+      ]
+    },
+    {
+      "name": "reviseloop",
+      "status": "active",
+      "is_pinned": false,
+      "category": "EdTech / Web Application",
+      "overview": {
+        "tagline": "Study Smarter. Revise Faster. Interactive offline-friendly MCQ workspace.",
+        "problem_solved": "Eliminates backend and CORS friction in CS exam revision."
+      },
+      "tech_stack": {
+        "primary_language": "JavaScript",
+        "languages": [
+          "JavaScript",
+          "HTML5",
+          "CSS3"
+        ],
+        "langColor": "#e34c26"
+      },
+      "key_features": [
+        "Dynamic URL-driven multi-subject loading without CORS errors",
+        "Isolated per-subject localStorage persistence",
+        "Five study and exam modes including timed Mock Exams"
+      ]
+    },
+    {
+      "name": "mediai-care",
+      "status": "active",
+      "is_pinned": true,
+      "category": "HealthTech / SaaS",
+      "overview": {
+        "tagline": "Enterprise Multi-Clinic & Telemedicine Platform with Human-in-the-Loop AI Screening.",
+        "problem_solved": "Digitizes medical center workflows with database-level double-booking prevention."
+      },
+      "tech_stack": {
+        "primary_language": "TypeScript",
+        "languages": [
+          "TypeScript",
+          "SQL (PostgreSQL)",
+          "Python"
+        ],
+        "langColor": "#3178c6"
+      },
+      "key_features": [
+        "Multi-tenant SaaS architecture with PostgreSQL Row-Level Security",
+        "Hardened authentication with Edge middleware RBAC across 5 clinical roles"
+      ]
+    }
+  ],
+  "sync_history": [
+    {
+      "date": "2026-11-28",
+      "mode": "deep",
+      "auth": "GITHUB_TOKEN",
+      "tracked_repos": 17,
+      "total_stars": 3
+    },
+    {
+      "date": "2026-11-27",
+      "mode": "standard",
+      "auth": "offline",
+      "tracked_repos": 17,
+      "total_stars": 3
+    }
+  ]
+}

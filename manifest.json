@@ -1,0 +1,16 @@
+{
+  "name": "JSONReader — Adaptive JSON Document Viewer",
+  "short_name": "JSONReader",
+  "description": "Zero-dependency, 100% client-side interactive JSON document viewer.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#3b5bdb",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233b5bdb'/><text x='50' y='68' font-family='monospace' font-size='56' font-weight='bold' fill='white' text-anchor='middle'>{}</text></svg>",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
