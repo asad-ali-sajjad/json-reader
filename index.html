@@ -14,7 +14,6 @@
   <meta name="author" content="Asad Ali Sajjad" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://asad-ali-sajjad.me/json-reader/" />
-  <link rel="manifest" href="manifest.json" />
 
   <!-- Open Graph / Social Share Preview -->
   <meta property="og:title" content="JSONReader — Clean, Adaptive JSON Document Viewer" />
@@ -23,8 +22,9 @@
   <meta property="og:url" content="https://asad-ali-sajjad.me/json-reader/" />
   <meta name="twitter:card" content="summary_large_image" />
 
-  <!-- Inline SVG Favicon -->
+  <!-- Inline SVG Favicon & PWA Manifest -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233b5bdb'/><text x='50' y='68' font-family='monospace' font-size='56' font-weight='bold' fill='white' text-anchor='middle'>{}</text></svg>" />
+  <link rel="manifest" href="manifest.json" />
 
   <!-- Non-blocking Google Fonts with instant offline system fallback -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -310,9 +310,15 @@
       <div class="modal-head">
         <h3 id="rawModalTitle" class="mono">Raw JSON</h3>
         <div class="modal-head-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="downloadRawModalBtn">Download .json</button>
           <button type="button" class="btn btn-primary btn-sm" id="copyRawModalBtn">Copy JSON</button>
           <button type="button" class="mini-btn" id="closeRawModal">✕ Close</button>
         </div>
+      </div>
+      <div class="jsonpath-bar" id="rawModalPathBar">
+        <span class="jsonpath-label">JSONPath</span>
+        <code class="jsonpath-val" id="rawModalPath">$</code>
+        <button type="button" class="mini-btn kv-copy-btn" id="copyJsonPathBtn" title="Copy JSONPath">Copy Path</button>
       </div>
       <div class="modal-body modal-body-flush">
         <pre id="rawModalContent" class="raw-modal-pre"></pre>

@@ -18,7 +18,8 @@
     byteSize: 0,
     humanKeys: true,
     showEmpty: true,
-    rawLookup: {}
+    rawLookup: {},
+    activeRawEntry: null
   };
   var rawCounter = 0;
 
@@ -85,6 +86,58 @@
     return false;
   }
 
+  function appendJsonPath(basePath, key) {
+    var k = String(key);
+    if (/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k)) {
+      return basePath + '.' + k;
+    }
+    return basePath + '["' + k.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]';
+  }
+
+  function cleanData(node) {
+    if (Array.isArray(node)) {
+      var arr = [];
+      node.forEach(function (item) {
+        var cleaned = cleanData(item);
+        if (!isEmptyValue(cleaned)) arr.push(cleaned);
+      });
+      return arr;
+    }
+    if (isPlainObject(node)) {
+      var obj = {};
+      Object.keys(node).forEach(function (k) {
+        var cleaned = cleanData(node[k]);
+        if (!isEmptyValue(cleaned)) obj[k] = cleaned;
+      });
+      return obj;
+    }
+    return node;
+  }
+
+  function getExportPayload(rawObj) {
+    return state.showEmpty ? rawObj : cleanData(rawObj);
+  }
+
+  function buildDownloadName(baseName, suffix) {
+    var cleanBase = (baseName || 'data').replace(/\.json$/i, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'data';
+    var tag = suffix ? '-' + suffix : '';
+    var cleanedFlag = !state.showEmpty ? '-cleaned' : '';
+    return cleanBase + tag + cleanedFlag + '.json';
+  }
+
+  function triggerJsonDownload(payload, filename) {
+    var jsonStr = JSON.stringify(payload, null, 2);
+    var blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
   function countStats(val) {
     var stats = { keys: 0, arrays: 0, objects: 0, primitives: 0 };
     function walk(node) {
@@ -104,9 +157,13 @@
     return stats;
   }
 
-  function registerRaw(obj) {
+  function registerRaw(obj, jsonPath, slug) {
     var id = 'raw_' + (++rawCounter);
-    state.rawLookup[id] = obj;
+    state.rawLookup[id] = {
+      data: obj,
+      path: jsonPath || '$',
+      slug: slug || ''
+    };
     return id;
   }
 
@@ -152,7 +209,9 @@
   }
 
   /* ---------- Recursive JSON Node Renderer ---------- */
-  function renderNode(val, keyName, depth) {
+  function renderNode(val, keyName, depth, currentPath) {
+    var basePath = currentPath || '$';
+
     if (isPrimitive(val)) {
       return '<div class="kv-val">' + renderPrimitiveHTML(val, keyName) + '</div>';
     }
@@ -213,12 +272,13 @@
         }
 
         // 3. Array of rich/nested objects -> Interactive Expandable Cards + Auto Filter Bar
-        return renderRichObjectArray(val, keyName, depth);
+        return renderRichObjectArray(val, keyName, depth, basePath);
       }
 
       // 4. Mixed array fallback
       return '<div class="array-list">' + val.map(function (item, idx) {
-        return '<div class="card"><h4>Item #' + (idx + 1) + '</h4>' + renderNode(item, keyName, depth + 1) + '</div>';
+        var itemPath = basePath + '[' + idx + ']';
+        return '<div class="card"><h4>Item #' + (idx + 1) + '</h4>' + renderNode(item, keyName, depth + 1, itemPath) + '</div>';
       }).join('') + '</div>';
     }
 
@@ -263,11 +323,15 @@
 
     complexKeys.forEach(function (k) {
       var child = val[k];
+      var childPath = appendJsonPath(basePath, k);
+      var childRawId = registerRaw(child, childPath, k);
       var countTag = Array.isArray(child) ? '<span class="badge b-muted tnum">' + child.length + '</span>' :
         (isPlainObject(child) ? '<span class="badge b-muted tnum">' + Object.keys(child).length + ' keys</span>' : '');
       out += '<div class="sub-block">';
-      out += '<div class="sub-title"><span>' + esc(formatKey(k)) + ' ' + countTag + '</span></div>';
-      out += renderNode(child, k, depth + 1);
+      out += '<div class="sub-title"><span>' + esc(formatKey(k)) + ' ' + countTag + '</span>';
+      out += '<button type="button" class="mini-btn mono kv-copy-btn" data-raw-id="' + childRawId + '" data-raw-title="' + esc(formatKey(k)) + '">{ } Raw</button>';
+      out += '</div>';
+      out += renderNode(child, k, depth + 1, childPath);
       out += '</div>';
     });
 
@@ -336,7 +400,7 @@
     return null;
   }
 
-  function renderRichObjectArray(items, keyName, depth) {
+  function renderRichObjectArray(items, keyName, depth, basePath) {
     var filterInfo = detectFilterField(items);
     var groupId = 'arr_' + Math.random().toString(36).slice(2, 8);
     var html = '';
@@ -354,7 +418,8 @@
     html += '<div class="array-list" id="' + groupId + '">';
     items.forEach(function (item, idx) {
       var meta = detectCardMeta(item, idx);
-      var rawId = registerRaw(item);
+      var itemPath = (basePath || '$') + '[' + idx + ']';
+      var rawId = registerRaw(item, itemPath, meta.title);
       var filterVal = filterInfo && Object.prototype.hasOwnProperty.call(item, filterInfo.field) ? String(item[filterInfo.field]) : '';
       var defaultOpen = items.length <= 2;
 
@@ -369,7 +434,7 @@
       html += '<button type="button" class="mini-btn mono" data-raw-id="' + rawId + '" data-raw-title="' + esc(meta.title) + '">{ } Raw</button>';
       html += '<span class="chevron" aria-hidden="true">▾</span>';
       html += '</div></div>';
-      html += '<div class="item-body">' + renderNode(item, keyName, depth + 1) + '</div>';
+      html += '<div class="item-body">' + renderNode(item, keyName, depth + 1, itemPath) + '</div>';
       html += '</article>';
     });
     html += '</div>';
@@ -390,7 +455,7 @@
     navList.innerHTML = '';
 
     var stats = countStats(data);
-    var rootRawId = registerRaw(data);
+    var rootRawId = registerRaw(data, '$', '');
 
     // Detect Hero Metadata
     var docTitle = state.fileName;
@@ -415,6 +480,8 @@
       docLead = 'Root JSON array containing ' + data.length + ' entries.';
     }
 
+    var downloadLabel = state.showEmpty ? 'Download .json' : 'Download Cleaned .json';
+
     var html = '<header class="hero">';
     html += '<div class="hero-meta-row">' + heroPills.join('') + '</div>';
     html += '<h1>' + esc(docTitle) + '</h1>';
@@ -422,6 +489,9 @@
     html += '<div class="hero-actions">';
     html += '<button type="button" class="btn btn-primary" id="docImportBtn">Import Another File</button>';
     html += '<button type="button" class="btn btn-secondary" data-raw-id="' + rootRawId + '" data-raw-title="' + esc(state.fileName) + '">{ } View Full Raw JSON</button>';
+    html += '<button type="button" class="btn btn-secondary" id="downloadDocBtn">';
+    html += '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+    html += '<span>' + downloadLabel + '</span></button>';
     html += '</div></header>';
 
     // Reader Control Toolbar
@@ -457,7 +527,9 @@
           nav: 'Metadata',
           tag: '00 // Root Metadata',
           title: 'Document Metadata & Root Fields',
-          val: rootPrims
+          val: rootPrims,
+          path: '$',
+          slug: 'metadata'
         });
       }
 
@@ -469,7 +541,9 @@
           nav: formatKey(entry.key) + countLabel,
           tag: num + ' // ' + entry.key,
           title: formatKey(entry.key) + countLabel,
-          val: entry.val
+          val: entry.val,
+          path: appendJsonPath('$', entry.key),
+          slug: entry.key
         });
       });
     } else {
@@ -478,12 +552,14 @@
         nav: 'Data',
         tag: '01 // Root Data',
         title: Array.isArray(data) ? 'Items (' + data.length + ')' : 'Value',
-        val: data
+        val: data,
+        path: '$',
+        slug: 'data'
       });
     }
 
     sectionsData.forEach(function (sec, idx) {
-      var secRawId = registerRaw(sec.val);
+      var secRawId = registerRaw(sec.val, sec.path, sec.slug);
       html += '<section id="' + esc(sec.id) + '" data-nav="' + esc(sec.nav) + '">';
       html += '<div class="sec-head"><div>';
       html += '<span class="sec-tag mono">' + esc(sec.tag) + '</span>';
@@ -491,7 +567,7 @@
       html += '</div>';
       html += '<button type="button" class="mini-btn mono" data-raw-id="' + secRawId + '" data-raw-title="' + esc(sec.title) + '">{ } Section JSON</button>';
       html += '</div>';
-      html += renderNode(sec.val, sec.id.replace(/^sec-/, ''), 0);
+      html += renderNode(sec.val, sec.id.replace(/^sec-/, ''), 0, sec.path);
       html += '</section>';
 
       // Build Navbar Item
@@ -514,12 +590,21 @@
 
     wireDynamicInteractions();
     setupScrollSpy();
+    if ($('#guide-search').value.trim()) filterAll();
   }
 
   /* ---------- Interactive Wiring for Rendered Content ---------- */
   function wireDynamicInteractions() {
     var docImport = $('#docImportBtn');
     if (docImport) docImport.addEventListener('click', function () { $('#fileInput').click(); });
+
+    var dlDoc = $('#downloadDocBtn');
+    if (dlDoc) {
+      dlDoc.addEventListener('click', function () {
+        var payload = getExportPayload(state.data);
+        triggerJsonDownload(payload, buildDownloadName(state.fileName, ''));
+      });
+    }
 
     // Key mode toggle
     var keyToggle = $('#toggleKeyMode');
@@ -603,15 +688,24 @@
       });
     });
 
-    // Raw JSON modal triggers
+    // Raw JSON modal triggers (with JSONPath breadcrumb & cleaned export support)
     $$('[data-raw-id]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
         var id = btn.getAttribute('data-raw-id');
         var title = btn.getAttribute('data-raw-title') || 'Raw JSON';
-        var payload = state.rawLookup[id];
-        $('#rawModalTitle').textContent = '{ } ' + title;
-        $('#rawModalContent').textContent = JSON.stringify(payload, null, 2);
+        var entry = state.rawLookup[id];
+        if (!entry) return;
+        var exportObj = getExportPayload(entry.data);
+        state.activeRawEntry = {
+          payload: exportObj,
+          path: entry.path,
+          slug: entry.slug
+        };
+        $('#rawModalTitle').textContent = '{ } ' + title + (!state.showEmpty ? ' (Cleaned)' : '');
+        $('#rawModalPath').textContent = entry.path;
+        $('#rawModalContent').textContent = JSON.stringify(exportObj, null, 2);
+        $('#downloadRawModalBtn').textContent = state.showEmpty ? 'Download .json' : 'Download Cleaned .json';
         $('#rawModal').classList.add('open');
       });
     });
@@ -716,6 +810,21 @@
       });
     }
   });
+  $('#copyJsonPathBtn').addEventListener('click', function () {
+    var btn = this;
+    var pathStr = $('#rawModalPath').textContent || '$';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pathStr).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = 'Copy Path'; }, 1400);
+      });
+    }
+  });
+  $('#downloadRawModalBtn').addEventListener('click', function () {
+    if (!state.activeRawEntry) return;
+    var fname = buildDownloadName(state.fileName, state.activeRawEntry.slug);
+    triggerJsonDownload(state.activeRawEntry.payload, fname);
+  });
 
   // Global Drag & Drop
   var dragDepth = 0;
@@ -740,9 +849,75 @@
     }
   });
 
-  /* ---------- Search Across Sections & Item Cards ---------- */
+  /* ---------- Search Across Sections, Cards & <mark> Highlighting ---------- */
   var searchBar = $('#searchBar'), searchToggle = $('#searchToggle');
   var search = $('#guide-search'), searchClear = $('#searchClear'), searchCount = $('#searchCount');
+
+  function clearHighlights(container) {
+    if (!container) return;
+    var marks = $$('mark.search-hit', container);
+    marks.forEach(function (mark) {
+      var parent = mark.parentNode;
+      if (!parent) return;
+      parent.replaceChild(document.createTextNode(mark.textContent), mark);
+      parent.normalize();
+    });
+  }
+
+  function applyHighlights(container, query) {
+    clearHighlights(container);
+    if (!container || !query) return 0;
+
+    var qLower = query.toLowerCase();
+    var qLen = query.length;
+    var matchCount = 0;
+    var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var el = node.parentElement;
+        if (!el) return NodeFilter.FILTER_REJECT;
+        if (el.closest('button, script, style, .hero, .reader-toolbar')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+
+    var textNodes = [];
+    var current;
+    while ((current = walker.nextNode())) {
+      if (current.nodeValue.toLowerCase().indexOf(qLower) > -1) {
+        textNodes.push(current);
+      }
+    }
+
+    textNodes.forEach(function (node) {
+      var text = node.nodeValue;
+      var lower = text.toLowerCase();
+      var frag = document.createDocumentFragment();
+      var startIdx = 0;
+      var hitIdx;
+
+      while ((hitIdx = lower.indexOf(qLower, startIdx)) > -1) {
+        if (hitIdx > startIdx) {
+          frag.appendChild(document.createTextNode(text.slice(startIdx, hitIdx)));
+        }
+        var mark = document.createElement('mark');
+        mark.className = 'search-hit';
+        mark.textContent = text.slice(hitIdx, hitIdx + qLen);
+        frag.appendChild(mark);
+        matchCount++;
+        startIdx = hitIdx + qLen;
+      }
+
+      if (startIdx < text.length) {
+        frag.appendChild(document.createTextNode(text.slice(startIdx)));
+      }
+      if (node.parentNode) {
+        node.parentNode.replaceChild(frag, node);
+      }
+    });
+
+    return matchCount;
+  }
 
   function setSearchBar(open, focusInput) {
     searchBar.hidden = !open;
@@ -756,8 +931,13 @@
   });
 
   function filterAll() {
-    var q = search.value.trim().toLowerCase();
+    var rawQ = search.value.trim();
+    var q = rawQ.toLowerCase();
+    var docContainer = $('#docContainer');
     searchClear.hidden = !search.value.length;
+
+    clearHighlights(docContainer);
+
     var sections = $$('#docContainer section[id]');
     var navLinks = $$('#nav-list a');
     var shown = 0, cardMatches = 0;
@@ -782,11 +962,16 @@
       }
     });
 
+    var hits = q ? applyHighlights(docContainer, rawQ) : 0;
+
     $('#no-results').style.display = (sections.length && !shown) ? 'block' : 'none';
     if (!q) {
       searchCount.textContent = '';
     } else {
-      searchCount.textContent = shown + ' section(s)' + (cardMatches ? ' · ' + cardMatches + ' item(s)' : '');
+      var summary = shown + ' section(s)';
+      if (cardMatches) summary += ' · ' + cardMatches + ' item(s)';
+      if (hits) summary += ' · ' + hits + ' match(es)';
+      searchCount.textContent = summary;
     }
   }
   search.addEventListener('input', filterAll);
